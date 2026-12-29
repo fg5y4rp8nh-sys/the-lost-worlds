@@ -59,6 +59,9 @@ h1{margin:0;font:600 clamp(36px,10vw,56px)/1 "Pixelify Sans",monospace}
 #wave{display:block;width:280px;max-width:100%;height:84px;background:#0b0818;margin:0 auto}
 #board label{display:block;text-align:left;font-size:14px;margin-top:6px;color:var(--dim)}
 #board input{display:block;width:100%;height:40px;margin:0;accent-color:#e8a565;touch-action:none}
+.tiles{display:grid;gap:6px}.tiles button{min-height:46px;padding:4px;background:var(--btn);border:2px solid var(--line);font-size:15px;line-height:1.15}
+.tiles button.lit{background:var(--lamp);color:#2b1a05;border-color:#fff6d8}.tiles button.bad{background:#8a2f4a}.tiles button.sel{outline:3px solid var(--lamp)}
+.tiles i{display:block;width:20px;height:28px;margin:4px auto;clip-path:polygon(50% 0,100% 35%,80% 100%,20% 100%,0 35%)}
 .pipes{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;margin:0 auto}
 .pipes button{padding:0;border:0;background:#241a48;position:relative}
 .pipes button::before{content:"";display:block;padding-top:100%}
@@ -87,13 +90,13 @@ h1{margin:0;font:600 clamp(36px,10vw,56px)/1 "Pixelify Sans",monospace}
 #sub{position:absolute;left:12px;right:12px;bottom:64px;text-align:center;pointer-events:none}
 #sub span{display:inline-block;background:rgba(7,4,15,.82);padding:5px 12px;font-size:18px;line-height:1.35;max-width:520px}
 #cinema .big{flex:0 0 auto;width:calc(100% - 24px);max-width:520px;margin:10px 12px 12px}
-@media(max-height:600px) and (orientation:portrait){body{font-size:16px}#av{flex-basis:48px;width:48px;height:48px}#talk{padding:10px}}
+@media(max-height:600px) and (orientation:portrait){body{font-size:16px}#av{flex-basis:48px;width:48px;height:48px}#talk{padding:10px}#board{top:auto!important;bottom:4px;transform:translateX(-50%);padding:7px}#board p{margin-bottom:6px;font-size:14px}#wave{height:54px}.tiles button{min-height:42px}}
 @media(max-width:340px) and (orientation:portrait){#talk{height:42%;min-height:236px;max-height:none}#av{flex-basis:40px;width:40px;height:40px}}
 @media(max-width:370px){.dig{width:34px;flex-basis:34px}#board{padding:8px}.row{gap:3px}}
 @media(max-height:560px) and (orientation:landscape){
  body{font-size:16px}#game{flex-direction:row}#talk{height:100%;max-height:none;min-height:0;width:42%;max-width:420px;margin:0;padding:12px}
  h1{font-size:34px}#name{padding-top:14px}#name p{font-size:15px;margin-top:4px}#where{font-size:16px}
- #av{flex-basis:44px;width:44px;height:44px}.dig button{height:40px}#board{padding:8px}#board p{margin-bottom:6px;font-size:14px}#wave{height:60px}}
+ #av{flex-basis:44px;width:44px;height:44px}.dig button{height:40px}#board{padding:8px}#board p{margin-bottom:6px;font-size:14px}#wave{height:60px}.tiles button{min-height:42px}.tiles.st button{min-height:40px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -126,9 +129,9 @@ const el=function(tag,cls,text){const e=document.createElement(tag);if(cls)e.cla
 const clear=function(e){while(e.firstChild)e.removeChild(e.firstChild)};
 
 // ===== СОХРАНЕНИЕ =====
-const KEY='lost-worlds-1',fresh=function(){return{at:'',open:1,trust:0,notes:[0,0,0,0],items:[],melody:0,end:0,snd:0}};
+const KEY='lost-worlds-1',fresh=function(){return{at:'',open:1,ch:{},fins:[],notes:[0,0,0,0],items:[],melody:0,end:0,snd:0}};
 let S=fresh();
-try{const o=JSON.parse(localStorage.getItem(KEY));if(o&&Array.isArray(o.notes)&&Array.isArray(o.items))S=Object.assign(fresh(),o)}catch(e){}
+try{const o=JSON.parse(localStorage.getItem(KEY));if(o&&Array.isArray(o.notes)&&Array.isArray(o.items))S=Object.assign(fresh(),o,{ch:o.ch||{},fins:o.fins||[]})}catch(e){}
 const save=function(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 
 // ===== РИСОВАНИЕ =====
@@ -188,13 +191,14 @@ const gateBg=function(){r('#2b2158',-34,0,68,5);r('#8c92d8',-34,0,68,1);r('#1e17
   for(let y=6;y<56;y+=9){r('#2b2158',-28,-y,9,1);r('#2b2158',19,-y,9,1)}
   [[-20,-64],[-13,-74],[12,-74],[19,-64],[-1,-81]].forEach(function(p){r('#2b2158',p[0],p[1],2,5)});
   r('#6a66b8',-32,-58,9,4);r('#b6c4f2',-32,-58,9,1);r('#4f4596',23,-58,9,4);r('#8c92d8',23,-58,9,1)};
-let gate=0,gateTo=0,lit=[0,0,0],power=0,glowN=0,open4=0,face=0,herX=null,dance=0,petT=-9,melT=-9;
+let gate=0,gateTo=0,lit=[0,0,0],power=0,glowN=0,open4=0,face=0,herX=null,dance=0,petT=-9,melT=-9,dark=0,parts=0,holo=0,liftN=0,sol=[];
 const gateLive=function(){for(let y=0;y<68;y++){const w=arch(y);if(w){g.fillStyle=y<14?'#e3c8ff':y<34?'#b58cf5':y<52?'#8a5fdc':'#6a43bb';g.fillRect(cx-w,F-y-1,w*2,1)}}
   if(gate>.15)sprite(g,girl,cx-6,F-23);const sh=Math.round(gate*18);
   for(let y=0;y<68;y++){const w=arch(y),n=w-sh;if(n<=0)continue;const s=y%13==0;g.fillStyle=s?'#140f2b':'#2b2158';g.fillRect(cx-w,F-y-1,n,1);g.fillRect(cx+w-n,F-y-1,n,1);g.fillStyle='#0b0818';g.fillRect(cx-sh-1,F-y-1,1,1);g.fillRect(cx+sh,F-y-1,1,1)}
   if(gate<.1)heart(g,cx,F-36,['#5a4aa0','#7a5cc4','#a77bf0','#f0dcff'][glowN],2);
   glow(cx,F-36,34+glowN*6,'#a36bff',glowN*.16+gate*.35)};
 const GEMS=function(){return[[cx-46,F+1],[cx+38,F+27],[cx+46,F-32]]};
+const gear=function(x,y,R,n,a,c1,c2){for(let j=-R-3;j<=R+3;j++)for(let i=-R-3;i<=R+3;i++){const d=Math.sqrt(i*i+j*j);if(d>R+3||d<R*.3)continue;const q=Math.atan2(j,i)+a;if(d>R&&Math.cos(q*n)<.1)continue;if(d<R*.68&&d>R*.45&&Math.cos(q*4)<.55)continue;g.fillStyle=d>R*.86||d<R*.38?c1:c2;g.fillRect(x+i,y+j,1,1)}};
 const lamp=function(x,y,t){glow(x,y,40,'#d98a3a',.36+.05*Math.sin(t*9))};
 const stars=function(n,bot){for(let i=0;i<n;i++){b.fillStyle=['#fff','#c9a2ff','#9fd4ff'][i%3];b.globalAlpha=.3+.7*hash(i,3);b.fillRect(Math.floor(hash(i,1)*W),Math.floor(hash(i,2)*bot),1,1)}b.globalAlpha=1};
 const lattice=function(x,y0,y1,w){for(let y=y0;y<y1;y++){const k=(y-y0)/(y1-y0),hw=Math.round(1+k*w);r('#a87896',x-hw,y,1,1);r('#a87896',x+hw,y,1,1);const q=(y-y0)%12;r('#a87896',Math.round(x-hw+q/12*hw*2),y,1,1);r('#a87896',Math.round(x+hw-q/12*hw*2),y,1,1);if(q==0)r('#a87896',x-hw,y,hw*2,1)}};
@@ -212,10 +216,44 @@ hub:{ramp:'cave',bg:function(){field('cave',function(x,y){return .1+.3*Math.exp(
    for(let j=0;j<42;j++){const w=j<26?14:Math.floor(14*Math.sqrt(Math.max(0,1-Math.pow((j-26)/16,2)))),v=w-4;g.fillStyle=on?'#6a66b8':'#2b2158';g.fillRect(p[0]-w,y-2-j,w*2,1);if(v>0&&j<38){for(let x=-v;x<v;x++){const n=on?noise((x+20)*.18+i*9,j*.13-t*.7):0;g.fillStyle=!on?'#0b0818':n>.62?'#fff':n>.38?col[i][0]:col[i][1];g.fillRect(p[0]+x,y-2-j,1,1)}}}
    if(S.open>i+1||S.end)heart(g,p[0],y-46,'#ffb7e6')});
   if(S.melody){const d=DOOR();glow(d[0],d[1]-6,22,'#ff9ac0',.6);heart(g,d[0],d[1]-7+Math.round(Math.sin(t*2)),'#ff9ac0',2)}}},
+mouth:{ramp:'cave',hero:function(){return[cx-44,F+8]},bg:function(){field('cave',caveL({seed:7,light:.5,low:.92}));for(let y=-20;y<=20;y++)for(let x=-20;x<=20;x++)if(x*x+y*y<200)r((x+5)*(x+5)+(y-3)*(y-3)<20||(x-6)*(x-6)+(y+5)*(y+5)<9?'#b6c4f2':'#e6ecff',x+4,y-84,1,1);
+  [[-34,14],[-26,8],[40,18],[50,10],[30,7]].forEach(function(p){for(let j=0;j<p[1];j++){const w=Math.max(1,Math.round((p[1]-j)*.5));r('#3b2f76',p[0]-w,-j,w*2,1);r('#6a66b8',p[0]-w,-j,1,1)}});r('#4a3524',16,12,24,3);r('#6b4a30',16,11,24,1);r('#4a3524',24,6,14,5)},live:function(t){glow(cx+4,F-84,44,'#8fa4ff',.55+.05*Math.sin(t))}},
+flood:{ramp:'cave',hero:function(){return[cx-48,F+3]},bg:function(){field('cave',caveL({seed:21,light:.6,low:.8}));r('#17285a',-300,4,600,80);r('#1f3a7a',-300,4,600,3);r('#5fb4ff',-300,4,600,1);
+  [[-52,28,26],[-14,22,14],[10,30,14],[32,20,14],[52,10,16]].forEach(function(p){r('#0f1a40',p[0],p[1]+4,p[2],2);r('#4f4596',p[0],p[1],p[2],4);r('#8c92d8',p[0]+1,p[1],p[2]-2,1)});crystal(b,cx-30,F+2,0,1,.6);crystal(b,cx+44,F+2,1,1,.8);
+  for(const x of [-40,-8,26])for(let y=0;y<46;y++)if(hash(x,y)>.25)r('#6a66b8',x+Math.floor(hash(y,x)*2),-96+y*2,1,2)},
+  live:function(t){for(let i=0;i<16;i++)l('#5f8fe0',Math.floor(hash(i,1)*W-cx+Math.sin(t*.8+i)*5),9+Math.floor(hash(i,2)*32),5+i%4,1);glow(cx-30,F-4,26,'#2f6fe0',.5);glow(cx+44,F-4,30,'#7b3fe0',.5);for(const x of [-40,-8,26])l('#d9f3ff',x,-4+Math.floor((t*30+x)%9),2,1)}},
+hall:{ramp:'cave',hero:function(){return[cx-36,F+8]},bg:function(){field('cave',caveL({seed:3,light:.55}));for(const x of [-58,46]){r('#2b2158',x,-104,12,106);r('#6a66b8',x,-104,3,106);r('#4f4596',x-3,-108,18,5);r('#4f4596',x-3,-3,18,5);for(let y=-92;y<-10;y+=16)r('#1e1740',x+3,y,9,1)}r('#2b2158',-22,-16,44,18);r('#6a66b8',-22,-16,44,2);r('#4f4596',-28,-2,56,5)},
+  live:function(t){const a=power?t*.6:0;gear(cx,F-58,22,10,a,parts>0?'#c9a24a':'#3b2f76',parts>0?'#8a6a2a':'#2b2158');gear(cx-34,F-84,9,7,-a*2.2+.2,parts>1?'#c9a24a':'#3b2f76',parts>1?'#8a6a2a':'#2b2158');gear(cx+31,F-88,9,7,-a*2.2,parts>2?'#c9a24a':'#3b2f76',parts>2?'#8a6a2a':'#2b2158');heart(g,cx,F-58,['#5a4aa0','#7a5cc4','#c78bff','#f0dcff'][glowN],2);glow(cx,F-58,40,'#a36bff',glowN*.2);GEMS().forEach(function(p,i){crystal(g,p[0],p[1],i==1?1:0,lit[i])});if(holo){glow(cx,F-24,30,'#a36bff',.7);sprite(g,girl,cx-6,F-38+Math.round(Math.sin(t*2)))}}},
+train:{ramp:'rail',hero:function(){return[cx-48,F+8]},bg:function(){field('rail',function(x,y){let L=.27+(noise(x*.1,y*.1)-.5)*.05;if(y<F-92)L=.16;if(y>=F)L=.2-(y-F)/(H-F)*.08+((x+400)%14==0?-.05:0);if(y>F-34&&y<F)L=.2;return L});const T=-Math.ceil(W/2/38)*38;
+  for(let x=T-16;x<W/2;x+=38){r('#6b9bb0',x-1,-83,30,34);r('#0a0f16',x,-82,28,32);r('#6b9bb0',x,-68,28,1);r('#1f5a66',x-2,-34,14,24);r('#2f7f8a',x-2,-34,14,3);r('#1f5a66',x+16,-34,14,24);r('#2f7f8a',x+16,-34,14,3);r('#123a48',x-4,-14,18,8);r('#123a48',x+14,-14,18,8);r('#0a0f16',x,-6,3,6);r('#0a0f16',x+24,-6,3,6)}
+  r('#c9a24a',-300,-92,600,1);r('#6b9bb0',-300,-42,600,1)},live:function(t){for(let i=0;i<7;i++){const x=Math.floor((i*47+t*26)%(W+20))-10;for(let k=0;k<3;k++){const X=x+k-cx,c=((X+16)%38+38)%38;if(c>0&&c<27)l('#ffd890',X,-76+(i%3)*5,1,1)}}for(let x=-38;x<=38;x+=38){l('#ffe9b8',x-5,-90,10,2);glow(cx+x,F-86,26,'#d98a3a',.45)}}},
+tech:{ramp:'rail',hero:function(){return[cx-46,F+8]},bg:function(){field('rail',function(x,y){const d=Math.max(Math.abs(x-cx)/54,(F-y)/96);let L=d<.28?.02:.34-.2*d+(noise(x*.12,y*.12)-.5)*.1;if(Math.floor(d*9)!=Math.floor((d+.02)*9))L-=.1;if(y>=F)L=.2-(y-F)/(H-F)*.1+(noise(x*.2,y*.5)-.5)*.1;return L});
+  for(let i=0;i<3;i++)for(let x=-Math.floor(W/2);x<W/2;x++)r(['#8a3a3a','#101a26','#c9a24a'][i],x,Math.round(-96+i*4+Math.sin(x*.05+i)*3),1,2);r('#0a0f16',18,-62,34,44);r('#41708a',19,-61,32,42);r('#17283a',22,-57,26,34);for(let i=0;i<5;i++)r(i%2?'#c8504a':'#ffb43a',24+i*5,-53,3,3);r('#c9a24a',24,-26,22,2);
+  for(let y=0;y<40;y++){r('#6b9bb0',-6-Math.floor(y*.6),y+1,1,1);r('#6b9bb0',6+Math.floor(y*.6),y+1,1,1)}},live:function(t){const p=power?1:.5+.5*Math.sin(t*3);l(power?'#7df0c8':'#ff5a5a',-32,-84,6,4);glow(cx-29,F-82,40,power?'#1fa58a':'#c02a2a',.7*p);if(power)for(let i=0;i<5;i++)glow(cx+26+i*5,F-52,7,'#ffc873',.6)}},
+main:{ramp:'rail',hero:function(){return[cx-48,F+8]},bg:function(){field('rail',function(x,y){let L=.24+.16*Math.exp(-Math.pow((x-cx)/50,2)-Math.pow((y-F+66)/46,2))+(noise(x*.08,y*.08)-.5)*.07;if(y>=F)L=.24-(y-F)/(H-F)*.12+(((x>>3)+(y>>2))%2?.04:0);return L});for(const x of [-60,50]){r('#17283a',x,-118,10,120);r('#41708a',x,-118,2,120)}
+  for(let a=0;a<360;a+=2){const c=Math.cos(a*Math.PI/180),q=Math.sin(a*Math.PI/180);for(let k=34;k<38;k++)r(k<35?'#a5c8d2':'#2c5068',Math.round(c*k),Math.round(-68+q*k),1,1)}r('#41708a',-20,-68,40,1);r('#41708a',0,-88,1,40);r('#17283a',-30,-24,60,24);r('#2c5068',-32,-27,64,4);r('#0a0f16',-24,-19,20,10);for(let i=0;i<6;i++)r(['#ffb43a','#c8504a','#6be3ff'][i%3],2+i*4,-17,2,3)},
+  live:function(t){[[-20,-68],[0,-90],[20,-68],[0,-46]].forEach(function(p,i){const on=power&&(t*2|0)%5>=i||power>1;l(on?'#ffe9b8':'#17283a',p[0]-3,p[1]-3,7,7);if(on)glow(cx+p[0],F+p[1],16,['#5fb4ff','#ffc873','#ff9a62','#6be3ff'][i],.8)});heart(g,cx,F-68,power?'#c78bff':'#2c5068');const k=power>1?1:0;l('#a5c8d2',24+k*5,-40+k*4,2,14-k*3);l('#ff6a6a',22+k*7,-43+k*5,6,5)}},
+flats:{ramp:'city',hero:function(){return[cx-48,F+9]},bg:function(){field('city',function(x,y){let L=.26+.45*Math.exp(-Math.pow((y-(F-20))/60,2))+(noise(x*.03,y*.12)-.5)*.18;const n=Math.floor(x/19);if(y>F-(60+40*hash(n,3))&&y<F)L=.3;if(y>=F){L=.21-(y-F)/(H-F)*.1+(noise(x*.15,y*.6)-.5)*.13;if(y-F<2)L=.34}return L});
+  r('#20131f',-30,-112,84,112);r('#4a2c3c',-29,-111,82,111);for(let j=0;j<5;j++)for(let i=0;i<5;i++){if(j==4&&i==2)continue;r('#1a0f18',-25+i*16,-106+j*21,10,13);if(hash(i,j)>.5){r('#763b43',-27+i*16,-95+j*21,14,4);r('#2a1826',-27+i*16,-91+j*21,14,1)}else r('#6a4456',-25+i*16,-106+j*21,10,1)}for(let i=0;i<14;i++)r('#20131f',40+i,-112,1,Math.floor(4+hash(i,4)*14));r('#120c14',5,-24,14,24);r('#763b43',3,-27,18,3);
+  r('#5e4a50',-54,-8,1,10);r('#5e4a50',-36,-8,1,10);r('#5e4a50',-54,-9,19,1);r('#7d6468',-49,-2,9,1);r('#5e4a50',-49,-8,1,6);r('#5e4a50',-41,-8,1,6);r('#4a3524',20,16,30,3);r('#6b4a30',20,15,30,1)},live:function(t){l('#ffc873',23,-85,10,13);glow(cx+28,F-78,26,'#ffa040',.6);if(noise(t*2,8)>.5){l('#8fb4c8',-9,-43,10,13);glow(cx-4,F-37,18,'#5a8ab0',.4)}}},
+mall:{ramp:'night',hero:function(){return[cx-48,F+8]},bg:function(){field('night',function(x,y){let L=.3+(noise(x*.06,y*.06)-.5)*.08+(y<F-100?-.12:0);if(y>=F)L=.36-(y-F)/(H-F)*.2+(((x+y)>>4)%2?.05:0);return L});r('#15112a',-300,-58,600,6);r('#7f5684',-300,-58,600,1);for(let x=-Math.ceil(W/2/6)*6;x<W/2;x+=6)r('#5e4074',x,-68,1,10);r('#a87896',-300,-69,600,1);
+  [[-56,'#ff7ab8'],[-16,'#6be3ff'],[24,'#ffc873']].forEach(function(p,i){r('#15112a',p[0],-46,32,46);r('#0c0a18',p[0]+2,-36,28,36);if(i==1)for(let y=-36;y<0;y+=3)r('#443063',p[0]+2,y,28,2);else{r('#2f2350',p[0]+4,-22,24,1);r('#2f2350',p[0]+4,-11,24,1);for(let k=0;k<6;k++){r(['#c04a6a','#5a4ac0','#4aa0a0'][k%3],p[0]+5+k*4,-27,3,5);r(['#e0a050','#4aa0a0','#a04ac0'][k%3],p[0]+5+k*4,-16,3,5)}}r('#2f2350',p[0],-104,32,34);r('#15112a',p[0]+3,-100,26,30)});for(let j=0;j<30;j++)r(j%3?'#5e4074':'#a87896',34-j,22-j+2,14,1)},
+  live:function(t){[[-56,'#ff7ab8'],[-16,'#6be3ff'],[24,'#ffc873']].forEach(function(p,i){const on=noise(t*3,i*7)>(i==1?.7:.25);l(on?p[1]:'#443063',p[0]+6,-43,20,4);if(on)glow(cx+p[0]+16,F-41,22,p[1],.5)})}},
+shelter:{ramp:'mine',hero:function(){return[cx-52,F+8]},bg:function(){field('mine',function(x,y){let L=.3+.12*Math.exp(-Math.pow((x-cx-20)/40,2)-Math.pow((y-F+20)/40,2))+(noise(x*.1,y*.1)-.5)*.08+((y-F+300)%22==0||(x+Math.floor((y-F+300)/22)*17)%34==0?-.09:0);if(y>=F)L=.28-(y-F)/(H-F)*.12+(noise(x*.2,y*.5)-.5)*.08;return L});r('#806555',-300,-104,600,4);r('#d9bd8a',-300,-104,600,1);
+  r('#2f2a33',-44,-82,24,24);r('#806555',-34,-80,4,20);r('#806555',-42,-72,20,4);r('#5f4d4b',-56,-46,40,3);['#c8504a','#4aa0a0','#e0a050','#c8504a','#a98a68'].forEach(function(c,i){r(c,-54+i*7,-54,5,8);r('#d9bd8a',-54+i*7,-52,5,1)});
+  r('#201d24',14,-34,26,34);r('#453a40',15,-33,24,32);r('#0a0a0d',19,-24,16,14);r('#453a40',24,-100,6,66);r('#5f4d4b',24,-100,2,66);r('#3a2c26',44,-14,14,14);for(let i=0;i<3;i++)r('#806555',44,-13+i*5,14,3);r('#5a4a86',-10,20,58,8);r('#8a78c0',-10,20,58,2);r('#eab0b4',-8,16,14,5)},
+  live:function(t){if(power){for(let i=0;i<14;i++){const h=4+Math.floor(noise(t*7,i)*9);l(i%3?'#ffb43a':'#ff6a3a',20+i,-11-h,1,h)}glow(cx+27,F-16,70,'#e07a2a',.75+.08*Math.sin(t*9))}l(power?'#ffe0a0':'#806555',-4,-92,6,4);glow(cx-1,F-88,30,'#d98a3a',power?.5:.2)}},
+lab:{ramp:'mine',hero:function(){return[cx-50,F+8]},bg:function(){field('mine',function(x,y){let L=.24+(noise(x*.08,y*.08)-.5)*.07+((x-cx+400)%20==0||(y-F+300)%20==0?-.06:0);if(y>=F)L=.27-(y-F)/(H-F)*.12+(((x-cx+400)%16==0||(y-F)%9==8)?-.06:0);return L});r('#2f2a33',-56,-94,40,30);r('#0a1a20',-54,-92,36,26);for(const x of [22,42]){r('#5f4d4b',x-2,-92,18,4);r('#5f4d4b',x-2,-22,18,6);r('#123a48',x,-88,14,66)}
+  r('#806555',-40,-26,56,3);r('#5f4d4b',-38,-23,3,23);r('#5f4d4b',10,-23,3,23);[['#ff5a7a',-34],['#ffd24a',-18],['#5a8aff',-2]].forEach(function(p){r('#c8d8e0',p[1]+2,-42,3,6);r('#c8d8e0',p[1],-37,7,11);r(p[0],p[1]+1,-33,5,6)});r('#3a2c26',20,18,26,8);r('#806555',20,18,26,1)},
+  live:function(t){for(const x of [22,42]){for(let i=0;i<6;i++)l('#b8f4ff',x+2+Math.floor(hash(i,x)*10),-24-Math.floor((t*12+i*11)%62),2,2);glow(cx+x+7,F-54,30,'#1fa5c4',.55)}for(let i=0;i<34;i++)l('#7df0c8',-53+i,Math.round(-79+Math.sin(i*.5+t*3)*(i%9<2?8:2)),1,1);[['#ff5a7a',-31],['#ffd24a',-15],['#5a8aff',1]].forEach(function(p){glow(cx+p[1],F-30,11,p[0],.6)})}},
+lifts:{ramp:'mine',hero:function(){return[cx-52,F+8]},bg:function(){field('mine',caveL({seed:44,light:.45,low:.95}));r('#0a0a0d',-24,-118,48,118);r('#5f4d4b',-27,-120,3,122);r('#806555',24,-120,3,122);for(let y=-112;y<0;y+=16){r('#453a40',-24,y,48,1);r('#d9bd8a',-32,y,4,1)}r('#806555',-30,-122,60,5);r('#3a2c26',36,-30,16,30);r('#806555',36,-30,16,2);r('#c8504a',40,-24,3,3);r('#7df0c8',45,-24,3,3)},
+  live:function(t){const y=-114+Math.round(liftN/20*76);l('#a98a68',-6,-117,1,y+117);l('#a98a68',5,-117,1,y+117);l('#806555',-16,y,32,36);l('#2f2a33',-14,y+3,28,30);l('#d9bd8a',-16,y,32,2);l('#a98a68',-1,y+3,1,30);l('#ffe0a0',-3,y+4,6,2);glow(cx,F+y+8,26,'#d98a3a',.6)}},
+lower:{ramp:'mine',hero:function(){return[cx-48,F+8]},bg:function(){field('mine',caveL({seed:61,light:.7,low:.85}));[[-48,-2,3,.9],[-30,-6,2,.6],[-14,-4,3,.5],[16,-4,2,.6],[32,-5,3,1.2],[50,0,2,.9],[44,26,3,.7]].forEach(function(p){crystal(b,cx+p[0],F+p[1],p[2],1,p[3])});for(const x of [-20,4,24])for(let j=0;j<18;j++){const w=Math.round((18-j)*.2);r(x==4?'#d6457f':'#1fa5c4',x-w,-112+j,w*2+1,1);r('#e2fbff',x-w,-112+j,1,1)}},
+  live:function(t){[[-48,'#1fa5c4'],[-28,'#d6457f'],[16,'#d6457f'],[32,'#1fa5c4'],[50,'#d6457f']].forEach(function(p,i){glow(cx+p[0],F-12,30,p[1],.45+.15*Math.sin(t*1.6+i*2))});if(power)glow(cx,F-60,60,'#6be3ff',.5)}},
 cave:{ramp:'cave',hero:function(){return[cx-40,F+7]},bg:function(){field('cave',caveL({seed:13,light:.75,low:.86}));crystal(b,cx-46,F-10,0,1,.8);crystal(b,cx+24,F-6,1,1,.7);crystal(b,cx+6,F-22,0,1,.5);
   for(let i=0;i<7;i++){r('#4f4596',-20+i,-46+i*7,1,7);r('#4f4596',20-i,-46+i*7,1,7)}
-  r('#1f3a7a',-12,6,70,3);r('#5fb4ff',-6,7,20,1);r('#17285a',-4,10,64,4);r('#3f68b3',22,11,16,1);r('#17285a',10,14,52,3)},
-  live:function(t){glow(cx-46,F-16,30,'#2f6fe0',.55+.1*Math.sin(t*2));glow(cx+24,F-12,30,'#7b3fe0',.55+.1*Math.sin(t*1.7));glow(cx+6,F-28,40,'#2f6fe0',.4);for(let i=0;i<4;i++)l('#9fd4ff',-4+((i*17+t*5)%54|0),7+i*2,4,1)}},
+  crystal(b,cx+48,F-16,0,1,1);crystal(b,cx+42,F+30,1,1,.9);crystal(b,cx-22,F-4,1,1,.5)},
+  live:function(t){glow(cx-46,F-16,30,'#2f6fe0',.55+.1*Math.sin(t*2));glow(cx+24,F-12,30,'#7b3fe0',.55+.1*Math.sin(t*1.7));glow(cx+6,F-28,40,'#2f6fe0',.4);glow(cx+48,F-24,34,'#2f6fe0',.5);glow(cx+42,F+22,30,'#7b3fe0',.5)}},
 temple:{ramp:'cave',hero:function(){return[cx-36,F+8]},bg:function(){field('cave',caveL({}));gateBg()},live:function(t){gateLive();GEMS().forEach(function(p,i){crystal(g,p[0],p[1],i==1?1:0,lit[i])})}},
 station:{ramp:'rail',hero:function(){return[cx-42,F+8]},bg:function(){field('rail',function(x,y){const a=Math.abs((x-cx+400)%52-26);let L=.3+.22*Math.exp(-Math.pow((y-(F-70))/40,2))+(noise(x*.06,y*.1)-.5)*.2;if(y<F-88+a*a*.02)L=.12+(a<2?.1:0)+(noise(x*.3,y*.3)-.5)*.06;if(y>=F)L=.34-(y-F)/(H-F)*.26+(noise(x*.3,y*.8)-.5)*.1;return L});
   const T=-Math.floor(W/2)-2,w=W+4;r('#101a26',T,-52,w,48);r('#23566a',T,-50,w,40);r('#41708a',T,-50,w,2);r('#e8b45a',T,-19,w,3);r('#101a26',T,-10,w,6);
@@ -290,7 +328,8 @@ const draw=function(ms){now=still?20+ms/1e3*.0001:ms/1000;if(!scene)return;const
   g.drawImage(bg,0,0);scene.live(t);
   if(scene.hero){const p=scene.hero(),e=still?1:Math.min(1,(ms-born)/1100),br=Math.sin(t*(e<1?14:2.2))>0?1:0,hx=Math.round(p[0]-(1-e)*(1-e)*30),hy=p[1];
     g.fillStyle='rgba(5,3,12,.55)';g.fillRect(hx+1,hy+24,14,2);sprite(g,hero,hx,hy,function(j){return j<18?br:0});
-    const lx=hx+12,ly=hy+17+br;g.fillStyle='#8a6234';g.fillRect(lx+1,ly,3,1);g.fillRect(lx,ly+1,5,1);g.fillRect(lx,ly+6,5,1);g.fillStyle='#ffc873';g.fillRect(lx,ly+2,5,4);g.fillStyle='#fff3cf';g.fillRect(lx+2,ly+3,1,2);lamp(lx+2,ly+4,t)}
+    const lx=hx+12,ly=hy+17+br;if(!dark){g.fillStyle='#8a6234';g.fillRect(lx+1,ly,3,1);g.fillRect(lx,ly+1,5,1);g.fillRect(lx,ly+6,5,1);g.fillStyle='#ffc873';g.fillRect(lx,ly+2,5,4);g.fillStyle='#fff3cf';g.fillRect(lx+2,ly+3,1,2);lamp(lx+2,ly+4,t)}}
+  if(dark){g.fillStyle='rgba(5,3,12,.68)';g.fillRect(0,0,W,H)}
   for(const m of motes){g.globalAlpha=.3+.3*Math.sin(t*m[2]*2+m[0]*9);g.fillStyle='#e8dcff';g.fillRect(Math.floor(m[0]*W+Math.sin(t*m[2]+m[1]*9)*4),Math.floor((((m[1]-t*.012*m[2])%1+1)%1)*H),1,1)}g.globalAlpha=1};
 
 // ===== РАЗМЕР ЭКРАНА =====
@@ -300,7 +339,7 @@ const size=function(){const w=$('stage').clientWidth,h=$('stage').clientHeight;i
   K=Math.max(1,Math.floor(Math.min(h/176,w/124)+.3));if(K*150>h&&K>1)K--;W=Math.ceil(w/K);H=Math.ceil(h/K);cx=W>>1;F=Math.round(H*.76);if(H-F>58)F=H-58;
   if(cv.width!=W||cv.height!=H){cv.width=bg.width=W;cv.height=bg.height=H;cv.style.width=W*K+'px';cv.style.height=H*K+'px';lastBg=''}
   if(scene&&lastBg!=scene.id){lastBg=scene.id;scene.bg()}place();fit();draw(performance.now())};
-const fit=function(){const p=document.querySelector('.pipes');if(p){const s=Math.min($('stage').clientWidth-50,$('stage').clientHeight-90,300);p.style.width=Math.max(150,s)+'px'}
+const fit=function(){const p=document.querySelector('.pipes');if(p){const s=Math.min($('stage').clientWidth-50,$('stage').clientHeight-($('stage').clientHeight<350&&innerHeight>innerWidth?140:90),300);p.style.width=Math.max(150,s)+'px'}
   const c=$('shot');if(!c.hidden){const s=Math.min($('stage').clientWidth-48,$('stage').clientHeight-40,440);c.style.width=c.style.height=Math.max(100,s)+'px'}};
 
 // ===== ЗВУК (по умолчанию выключен) =====
@@ -327,7 +366,7 @@ const ask=function(k,s,list){return new Promise(function(ok){clear($('opts'));li
 const wait=function(ms){const m=gen;return new Promise(function(ok){setTimeout(function(){if(m==gen)ok()},ms)})};
 const spot=function(at,label,fn,cls,w,h){const e=el('button',cls||'spot');e.type='button';e.setAttribute('aria-label',label);if(!cls||cls.indexOf('spot')>=0)e.appendChild(el('i'));e.onclick=fn;$('spots').appendChild(e);places.push({el:e,at:at,w:w,h:h});place();return e};
 const noSpots=function(){clear($('spots'));places=[]};
-const board=function(on){clear($('board'));$('board').hidden=!on;return $('board')};
+const board=function(on){clear($('board'));$('board').style.top='';$('board').hidden=!on;return $('board')};
 const show=function(id,title){scene=SC[id];scene.id=id;born=performance.now();noSpots();board(false);$('shot').hidden=true;$('name').hidden=id!='menu';$('where').textContent=title||'';if(!still){$('fade').style.transition='none';$('fade').style.opacity=1;$('fade').offsetWidth;$('fade').style.transition='';$('fade').style.opacity=0}size()};
 const got=function(id){if(S.items.indexOf(id)<0){S.items.push(id);save()}};
 // поиск предметов: обязательные + нота мелодии
@@ -339,54 +378,89 @@ const find=function(intro,list,note){return new Promise(function(ok){let n=0,not
   line('D',intro+hint());options([])})};
 
 const ITEMS={
- cog:['Часть механизма','Часть древнего механизма. Холодная, но внутри будто бьётся пульс.'],
- plate:['Каменная табличка','Надпись на табличке: «Повтори за светом, и дверь услышит».'],
- heart:['Символ-сердце','Символ на камне: маленькое сердце на цепочке. Кто-то был здесь до меня.'],
+ lamp:['Фонарь','Старый фонарь. Стекло целое, осталось его зажечь.'],
+ flint:['Кремень','Кремень. Есть искра, значит, будет и свет.'],
+ cog:['Большая шестерня','Шестерня с выбитым сердцем. Часть древнего механизма.'],
+ cog2:['Малая шестерня','Ещё одна часть механизма. Холодная, но внутри будто бьётся пульс.'],
+ lever:['Бронзовая ось','Ось. Теперь все части механизма у меня.'],
+ heart:['Символ-сердце','Символ на камне: маленькое сердце на цепочке, рядом свежие следы. Кто-то был здесь до меня.'],
  fuse:['Предохранитель','Предохранитель. Пригодится, чтобы вернуть станции ток.'],
+ map:['Схема станции','Схема: рельсы отсюда вели не в города, а в другие миры.'],
  ticket:['Старый билет','Билет на двоих. День и месяц стёрлись, остался только год: 26.'],
- log:['Запись работника','Запись дежурного: «Часы встали в тот самый день. Сколько на них времени, такая и дата».'],
+ log:['Журнал машиниста','Журнал машиниста: «Часы на платформе встали в тот самый день. Что на них, то и дата».'],
  battery:['Батарейка','Батарейка из старой машины. Ещё живая!'],
- wire:['Моток провода','Моток медного провода. Из него выйдет антенна.'],
  plaid:['Тёплый плед','Плед у входа в ресторан. Ночью будет холодно, беру с собой.'],
- diary:['Дневник инженера','Дневник: «Миры держались на связи. Когда люди перестали слышать друг друга, погас и свет».'],
- key:['Ключ от лифта','Ключ от подъёмника. Можно спускаться.'],
+ water:['Бутылка воды','Бутылка воды. Запечатана, повезло.'],
+ wire:['Моток провода','Моток медного провода. Из него выйдет антенна.'],
+ tool:['Отвёртка','Отвёртка. Без неё передатчик не починить.'],
+ diary:['Дневник жильца','Дневник: «Миры держались на связи. Когда люди перестали слышать друг друга, погас и свет».'],
+ supply:['Припасы из магазина','Спички, чай, фонарик и компас. Для ночи хватит.'],
+ key:['Ключ от лаборатории','Ключ с биркой «Лаборатория».'],
+ helmet:['Каска шахтёра','Каска. На ней кто-то нацарапал: «Внизу красиво».'],
+ report:['Отчёт лаборатории','Отчёт: «Источник отзывается на голоса. Чем ближе двое, тем ярче он светит. Когда они молчат, он гаснет».'],
  shard:['Осколок энергии','Осколок ещё тёплый. Когда-то он питал все четыре мира.'],
  pendant:['Кулон с тёмным сердцем','Кулон: тёмное сердце на тонкой цепочке. Тот самый символ, который вёл Даню через все миры.'],
- photo:['Фотография с Марси','Старая фотография: Даня и Марси.']};
+ record:['Пластинка Марси','На пластинке подпись от руки: «Марси живёт здесь. Тут всегда музыка, тепло и полная миска».'],
+ photo:['Фотография с Марси','Фотография: Даня и Марси.']};
 
 // ===== ГОЛОВОЛОМКИ =====
 let seq=[];
-const simon=function(){return new Promise(async function(ok){const m=gen;const f=[330,392,494];let playing=true,pos=0,round=0;const R=[[0,2,1],[1,0,2,1],[2,0,1,1,2]];
+const simon=function(){return new Promise(async function(ok){const m=gen;glowN=0;const f=[330,392,494];let playing=true,pos=0,round=0;const R=[[0,2,1],[1,0,2,1],[2,0,1,1,2]];
   const flash=async function(i,ms){lit[i]=1;tone(f[i],.1,.5);await wait(ms);lit[i]=0;await wait(170)};
   const demo=async function(txt){playing=true;pos=0;seq=R[round];options([]);line('D',txt+' Смотрю внимательно…');await wait(700);for(const i of seq)await flash(i,480);playing=false;line('D','Теперь повторю по порядку. Круг '+(round+1)+' из 3.');options([['Показать ещё раз',function(){if(!playing)demo('Ещё раз.')}]])};
   GEMS().forEach(function(_,i){spot(function(){const p=GEMS()[i];return[p[0],p[1]-10]},'Кристалл '+(i+1),async function(){if(playing||m!=gen)return;if(i!=seq[pos]){playing=true;lit=[0,0,0];tone(140,.1,.5);await wait(250);return demo('Не тот кристалл.')}
     pos++;const last=pos==seq.length;if(last)playing=true;lit[i]=1;tone(f[i],.1,.5);await wait(260);if(!last){lit[i]=0;return}
-    lit[i]=0;round++;glowN=round;await wait(300);if(round<3)return demo('Получилось! Знак на двери стал ярче.');lit=[1,1,1];options([]);noSpots();ding(330);await wait(500);ok()},'spot bare')});
+    lit[i]=0;round++;glowN=round;await wait(300);if(round<3)return demo('Получилось! Сердце механизма стало ярче.');lit=[1,1,1];options([]);noSpots();ding(330);await wait(500);ok()},'spot bare')});
   demo('Кристаллы зажигаются по очереди.')})};
-const breakers=function(){return new Promise(function(ok){const V=[2,4,5,9,12],on=[0,0,0,0,0],B=board(true),p=el('p','','Нужно ровно 14 единиц тока. Сейчас: 0'),row=el('div','row'),m=el('div','meter'),bar=el('b');B.appendChild(p);
+const breakers=function(){return new Promise(function(ok){sol=[2,3];const V=[2,4,5,9,12],on=[0,0,0,0,0],B=board(true),p=el('p','','Нужно ровно 14 единиц тока. Сейчас: 0'),row=el('div','row'),m=el('div','meter'),bar=el('b');B.appendChild(p);
   V.forEach(function(v,i){const e=el('button','br',v);e.type='button';e.setAttribute('aria-pressed','false');e.onclick=function(){on[i]^=1;e.setAttribute('aria-pressed',on[i]?'true':'false');tone(200+v*20,.07,.2);const s=V.reduce(function(a,x,j){return a+x*on[j]},0);p.textContent='Нужно ровно 14 единиц тока. Сейчас: '+s;bar.style.width=Math.min(100,s/14*100)+'%';bar.style.background=s>14?'#ff6a6a':'';if(s==14){row.style.pointerEvents='none';ding(330);wait(600).then(function(){power=1;board(false);ok()})}};row.appendChild(e)});
   m.appendChild(bar);B.appendChild(row);B.appendChild(m)})};
-const code=function(){return new Promise(function(ok){const A='140426',d=[0,0,0,0,0,0],B=board(true),row=el('div','row'),bs=[];let fin=false;B.appendChild(el('p','','Введи дату: день, месяц, год'));
+const code=function(){return new Promise(function(ok){sol=[0,2,2,2,2,6,6,6,6,8,8,10,10,10,10,10,10];const A='140426',d=[0,0,0,0,0,0],B=board(true),row=el('div','row'),bs=[];let fin=false;B.appendChild(el('p','','Введи дату: день, месяц, год'));
   const upd=function(i,k){if(fin)return;d[i]=(d[i]+k+10)%10;bs[i].textContent=d[i];tone(300+d[i]*20,.05,.12);if(d.join('')==A){fin=true;ding(392);wait(600).then(function(){board(false);ok()})}};
   d.forEach(function(_,i){if(i==2||i==4)row.appendChild(el('span','dot','.'));const c=el('div','dig'),u=el('button','','▲'),v=el('b','',0),w=el('button','','▼');u.type=w.type='button';u.setAttribute('aria-label','Цифра '+(i+1)+' больше');w.setAttribute('aria-label','Цифра '+(i+1)+' меньше');u.onclick=function(){upd(i,1)};w.onclick=function(){upd(i,-1)};bs.push(v);c.appendChild(u);c.appendChild(v);c.appendChild(w);row.appendChild(c)});B.appendChild(row);
   options([['Подсказка',function(){line('U','Вспомни часы на платформе: 14:04. А год был на билете: 26.')}]])})};
-const tuner=function(){return new Promise(function(ok){const B=board(true),T=[68,37],v=[20,80],w=el('canvas');w.id='wave';w.width=140;w.height=42;const q=w.getContext('2d');B.appendChild(el('p','','Совмести волны, чтобы поймать сигнал'));B.appendChild(w);let good=0,fin=false;const m=gen;
+const tuner=function(){return new Promise(function(ok){sol=null;const B=board(true),T=[68,37],v=[20,80],w=el('canvas');w.id='wave';w.width=140;w.height=42;const q=w.getContext('2d');B.appendChild(el('p','','Совмести волны, чтобы поймать сигнал'));B.appendChild(w);let good=0,fin=false;const m=gen;
   ['Частота','Сила сигнала'].forEach(function(n,i){const a=el('label','',n),s=el('input');s.type='range';s.id='tune'+i;s.min=0;s.max=100;s.value=v[i];s.oninput=function(){v[i]=+s.value};a.appendChild(s);B.appendChild(a)});
   const id=setInterval(function(){if(m!=gen||fin){clearInterval(id);return}const t=performance.now()/300,near=[Math.abs(v[0]-T[0])<5,Math.abs(v[1]-T[1])<7],hit=near[0]&&near[1];q.fillStyle='#0b0818';q.fillRect(0,0,140,42);
     const wv=function(a,c,n){q.fillStyle=c;for(let x=0;x<140;x++){const y=21+Math.sin(x*(.05+a[0]*.0032)+t)*(3+a[1]*.15)+(Math.random()-.5)*n;q.fillRect(x,Math.round(y),1,2)}};wv(T,'#6a4a8a',0);wv(hit?T:v,hit?'#ffc873':'#6be3ff',hit?0:2);
     good=hit?good+1:0;if(good>9){fin=true;clearInterval(id);ding(440);wait(400).then(function(){power=1;board(false);ok()})}},60)})};
-const pipes=function(){return new Promise(function(ok){const A=[12,6,10,12,3,10,12,5,6,6,9,5,3,3,10,10],turn=[1,2,1,3,2,1,3,1,1,2,2,1,3,1,1,1],rot=function(m){return((m<<1)|(m>>3))&15};
+const pipes=function(){return new Promise(function(ok){const A=[12,6,10,12,3,10,12,5,6,6,9,5,3,3,10,10],turn=[1,2,1,3,2,1,3,1,1,2,2,1,3,1,1,1],rot=function(m){return((m<<1)|(m>>3))&15};sol=[];[0,4,5,6,10,9,13,14,15].forEach(function(i){for(let k=0;k<(4-turn[i])%4;k++)sol.push(i)});
   const cur=A.map(function(m,i){for(let k=0;k<turn[i];k++)m=rot(m);return m}),B=board(true),G=el('div','pipes'),bs=[],an=[];let fin=false;B.appendChild(el('p','','Поверни трубы: энергия идёт слева сверху направо вниз'));
   const flow=function(){const seen={},st=[];if(cur[0]&8){st.push(0);seen[0]=1}while(st.length){const i=st.pop(),x=i%4,y=i>>2;[[1,0,-1,4],[2,1,0,8],[4,0,1,1],[8,-1,0,2]].forEach(function(d){const X=x+d[1],Y=y+d[2],j=Y*4+X;if(cur[i]&d[0]&&X>=0&&X<4&&Y>=0&&Y<4&&cur[j]&d[3]&&!seen[j]){seen[j]=1;st.push(j)}})}bs.forEach(function(e,i){e.className=seen[i]?'on':''});return seen[15]&&(cur[15]&2)};
   cur.forEach(function(m,i){const e=el('button');e.type='button';e.setAttribute('aria-label','Труба '+(i+1));const D=['M50 50V-2','M50 50H102','M50 50V102','M50 50H-2'].filter(function(_,k){return m>>k&1}).join('');e.innerHTML='<svg viewBox="0 0 100 100"><path d="'+D+'"/></svg>';an.push(0);
     e.onclick=function(){if(fin)return;cur[i]=rot(cur[i]);an[i]+=90;e.firstChild.style.transform='rotate('+an[i]+'deg)';tone(240+i*12,.06,.15);if(flow()){fin=true;ding(294);wait(800).then(function(){power=1;board(false);ok()})}};bs.push(e);G.appendChild(e)});
   B.appendChild(G);flow();fit()})};
 
+const tiles=function(title,labels,cols,fn,cls){const B=board(true),p=el('p','',title),G=el('div','tiles '+(cls||''));G.style.gridTemplateColumns='repeat('+cols+',minmax(0,1fr))';const bs=labels.map(function(t,i){const e=el('button','',t);e.type='button';e.setAttribute('aria-label',t||'Клетка '+(i+1));e.onclick=function(){fn(i)};G.appendChild(e);return e});B.appendChild(p);B.appendChild(G);return{p:p,b:bs}};
+const finish=function(ok){ding(392);wait(700).then(function(){board(false);ok()})};
+// камни через воду
+const stones=function(){return new Promise(function(ok){const P=[10,7,8,5,2];let k=0,busy=true;sol=null;const T=tiles('Камни вспыхнут по порядку, снизу вверх',Array(12).fill(''),3,async function(i){if(busy)return;if(i!=P[k]){busy=true;T.b[i].className='bad';tone(140,.1,.4);await wait(500);T.b.forEach(function(e){e.className=''});line('D','Холодно! Начну заново.');return demo()}T.b[i].className='lit';tone(300+k*50,.08,.3);if(++k==P.length){busy=true;finish(ok)}},'st');
+  const demo=async function(){busy=true;k=0;sol=null;options([]);await wait(600);for(const i of P){T.b[i].className='lit';tone(300,.05,.2);await wait(430);T.b[i].className=''}T.p.textContent='Пройди по тем же камням';busy=false;sol=P;options([['Показать ещё раз',function(){if(!busy){T.b.forEach(function(e){e.className=''});demo()}}]])};demo()})};
+// загадка о расположении кристаллов
+const riddle=function(){return new Promise(function(ok){const N=['Ночь','Небо','Сердце'],C=['#7b3fe0','#5fb4ff','#ff7ab8'];let o=[2,0,1],a=-1,fin=false;sol=[0,1,1,2];const T=tiles('«Небо не любит стоять с краю. Сердце стоит правее ночи».',['','',''],3,function(i){if(fin)return;tone(350,.06,.2);if(a<0){a=i;return upd()}const x=o[a];o[a]=o[i];o[i]=x;a=-1;upd();if(o.join('')=='012'){fin=true;finish(ok)}});
+  const upd=function(){T.b.forEach(function(e,i){clear(e);const c=el('i');c.style.background=C[o[i]];e.appendChild(c);e.appendChild(document.createTextNode(N[o[i]]));e.setAttribute('aria-label',N[o[i]]);e.className=a==i?'sel':''})};upd()})};
+// расшифровка сообщения
+const words=function(){return new Promise(function(ok){const A=['Поезд','ждёт','того,','кто','помнит','день'],M=[4,0,5,2,1,3];let k=0;sol=[1,4,3,5,0,2];const T=tiles('Собери фразу из обрывков',M.map(function(i){return A[i]}),3,function(i){const e=T.b[i];if(e.className=='lit'||k>=A.length)return;if(M[i]!=k){k=0;T.b.forEach(function(x){x.className=''});T.p.textContent='Помехи… Попробуй сначала';tone(140,.1,.3);return}e.className='lit';k++;tone(300+k*40,.07,.2);T.p.textContent=A.slice(0,k).join(' ')+(k==A.length?'.':'…');if(k==A.length)finish(ok)})})};
+// пары на полках магазина
+const pairs=function(){return new Promise(function(ok){const N=['Спички','Чай','Фонарик','Компас'],M=[0,2,1,3,1,0,3,2];let a=-1,n=0,busy=false;sol=[0,5,1,7,2,4,3,6];const T=tiles('Найди на полках одинаковые коробки',Array(8).fill('?'),4,async function(i){const e=T.b[i];if(busy||e.className)return;e.className='sel';e.textContent=N[M[i]];tone(320,.05,.15);if(a<0){a=i;return}const p=T.b[a],same=M[a]==M[i];a=-1;if(same){p.className=e.className='lit';ding(330+n*40);if(++n==4)finish(ok);return}busy=true;await wait(750);[p,e].forEach(function(x){x.className='';x.textContent='?'});busy=false})})};
+// смешивание энергии
+const mix=function(){return new Promise(function(ok){const R=[['фиолетовый',[0,2],'#9a5aff'],['зелёный',[1,2],'#4ad08a'],['оранжевый',[0,1],'#ff9a3a']];let k=0,s=[],busy=false;sol=[0,2,1,2,0,1];const T=tiles('',['Красный','Жёлтый','Синий'],3,async function(i){if(busy)return;const j=s.indexOf(i);if(j>=0){s.splice(j,1);T.b[i].className='';return}s.push(i);T.b[i].className='sel';tone(280+i*50,.06,.2);if(s.length<2)return;busy=true;const good=s.slice().sort().join()==R[k][1].join();s.forEach(function(x){T.b[x].className=good?'lit':'bad'});await wait(500);T.b.forEach(function(x){x.className=''});s=[];if(good){ding(330+k*60);k++}else tone(140,.1,.3);if(k==3)return finish(ok);busy=false;upd()});
+  const upd=function(){T.p.textContent='Опыт '+(k+1)+' из 3. Смешай два цвета, чтобы получить '+R[k][0]};if(!T.b[0].firstElementChild)['#ff5a7a','#ffd24a','#5a8aff'].forEach(function(c,i){const d=el('i');d.style.background=c;T.b[i].insertBefore(d,T.b[i].firstChild)});upd()})};
+// подъёмник
+const lift=function(){return new Promise(function(ok){let n=0,fin=false;liftN=0;sol=[0,0,0,0,1,1];const T=tiles('Сейчас: уровень 0. Нужен: 14',['Вниз на 5','Вверх на 3'],2,function(i){if(fin)return;const q=n+(i?-3:5);if(q<0||q>20){T.p.textContent='Дальше хода нет. Уровень '+n+', нужен 14';tone(140,.1,.3);return}n=liftN=q;tone(400-n*10,.08,.3);T.p.textContent='Сейчас: уровень '+n+'. Нужен: 14';if(n==14){fin=true;finish(ok)}});$('board').style.top='74%';if($('stage').clientHeight<420)$('board').style.top=''})};
+// энергетические узлы
+const nodes=function(){return new Promise(function(ok){const on=Array(9).fill(1);let fin=false;const press=function(i){[i,i%3?i-1:-1,i%3<2?i+1:-1,i-3,i+3].forEach(function(j){if(j>=0&&j<9)on[j]^=1})};[1,3,8].forEach(press);sol=[1,3,8];const T=tiles('Зажги все узлы. Каждый меняет и соседей',Array(9).fill(''),3,function(i){if(fin)return;press(i);tone(300+i*20,.07,.2);upd();if(on.every(Boolean)){fin=true;power=1;finish(ok)}},'st');const upd=function(){T.b.forEach(function(e,i){e.className=on[i]?'lit':'';e.setAttribute('aria-label','Узел '+(i+1)+(on[i]?' горит':' погас'))})};upd()})};
+// нажать на места в сцене (по порядку или в любом)
+const taps=function(intro,list,strict){return new Promise(function(ok){let n=0;list.forEach(function(o,i){const e=spot(o[0],o[1],function(){if(e.disabled)return;if(strict&&i!=n){tone(140,.08,.3);line('D',o[3]);return}e.disabled=true;e.classList.add('done');n++;ding(300+n*60);if(o[4])o[4]();line('D',o[2]);if(n==list.length){options([['Дальше',function(){options([]);noSpots();ok()},'main']])}})});line('D',intro);options([])})};
+
 // ===== СЮЖЕТ =====
+const at0=function(id){S.at=id;save();dark=0;holo=0};
+const pick=function(k,v){S.ch[k]=v?1:0;save()};
+const trust=function(){return Object.keys(S.ch).reduce(function(a,k){return a+S.ch[k]},0)};
 const at=function(x,y){return function(){return[cx+x,F+y]}};
 const count=function(){return S.notes.reduce(function(a,x){return a+x},0)};
 const STEP={
-async menu(){gateTo=0;show('menu');const go2=[];if(S.at)go2.push(['Продолжить',function(){go(S.at)},'main']);
+async menu(){gateTo=0;dark=0;holo=0;show('menu');const go2=[];if(S.at)go2.push(['Продолжить',function(){go(S.at)},'main']);
   go2.push(['Новая игра',function(){if(!S.at)return go('intro');line('S','Начать сначала? Прежний прогресс сотрётся.');options([['Да, сначала',function(){const s=S.snd;S=fresh();S.snd=s;save();go('intro')}],['Нет',function(){go('menu')}]])},S.at?'':'main']);
   go2.push(['Секретные файлы',files]);line('S',S.end?'Все миры восстановлены. Сюда всегда можно вернуться.':'Обнаружен игрок. Имя: Даня. Уровень допуска: неизвестен.');options(go2)},
 async intro(){S.at='intro';save();show('hub','');
@@ -399,77 +473,134 @@ async hub(){if(S.at!='hub'){S.at='hub';save()}show('hub','Карта миров'
   line('S',S.end?'Все миры сияют. Можно вернуться в любой из них. Нот мелодии найдено: '+count()+' из 4.':'Доступен мир: «'+N[S.open-1]+'». Коснись портала, чтобы войти.');
   options([S.end?['Пересмотреть финал',function(){go('final')},'main']:['Войти в мир',function(){go(T[S.open-1])},'main']])},
 
-async w1(){S.at='w1';save();show('cave','Затерянные пещеры');
-  await say('D','Где я?.. Темно, сыро, и только кристаллы светятся в стенах. Хорошо, что фонарь со мной.');
-  await find('Нужно осмотреться. Коснись огоньков.',[{id:'cog',name:'Часть механизма',at:at(30,16)},{id:'plate',name:'Каменная табличка',at:at(-26,-32)},{id:'heart',name:'Символ на стене',at:at(44,-44)}],{i:0,at:at(-4,-76)});go('w1b')},
-async w1b(){S.at='w1b';save();gate=gateTo=0;glowN=0;lit=[0,0,0];show('temple','Древний храм');
-  await say('D','Дверь храма. На ней то же сердце, что и на стене. А кристаллы вокруг будто ждут.');
-  await simon();gateTo=1;await say('D','Открывается!..');
-  const a=await ask('N','Даня… ты меня слышишь? Не бойся. Я так долго тебя ждала.',['Кто ты?','Я тебе верю']);
-  if(a){S.trust++;await say('U','Просто так, сразу? Тогда мы точно справимся. Зови меня U.')}else await say('U','Пока не могу сказать. Зови меня U. Я буду рядом в каждом из миров.');
-  await say('U','Первый узел снова светится. Иди на свет, там старая станция.');S.open=Math.max(S.open,2);go('hub')},
+async w1(){at0('w1');dark=1;show('mouth','Вход в пещеры · 1/5');
+  await say('D','Где я?.. Луна в проломе, камни и темнота впереди. Без света дальше нельзя.');
+  await find('Поищу что-нибудь на ощупь.',[{id:'lamp',name:'Фонарь',at:at(30,4)},{id:'flint',name:'Кремень',at:at(-26,-8)}]);dark=0;ding(392);
+  await say('D','Есть свет! Так гораздо лучше. Похоже, пещера уходит глубоко вниз.');go('w1b')},
+async w1b(){at0('w1b');show('cave','Кристальный тоннель · 2/5');
+  await say('D','Кристаллы светятся сами, синим и фиолетовым. Будто хранят чью-то память.');
+  await find('В стенах застряли какие-то детали.',[{id:'cog',name:'Шестерня',at:at(-28,-34)},{id:'cog2',name:'Малая шестерня',at:at(30,12)},{id:'lever',name:'Ось',at:at(44,-52)}],{i:0,at:at(0,-78)});go('w1c')},
+async w1c(){at0('w1c');show('flood','Затопленный коридор · 3/5');
+  await say('D','Вода поднялась до самых стен. Но под ней видны камни, по ним можно пройти.');
+  line('D','Некоторые камни вспыхивают. Запомню порядок.');options([]);await stones();
+  await say('D','Перебрался! И на этом берегу уже есть чьи-то мокрые следы…');go('w1d')},
+async w1d(){at0('w1d');gate=gateTo=0;glowN=0;lit=[1,1,1];show('temple','Древний храм · 4/5');
+  await find('Дверь храма запечатана. Осмотрюсь.',[{id:'heart',name:'Символ на стене',at:at(-48,-52)}]);
+  await say('D','Над дверью надпись и три гнезда для кристаллов. Важно, кто где стоит.');
+  line('D','Нажму на два кристалла, чтобы поменять их местами.');options([['Подсказка',function(){line('D','Небо должно стоять посередине. А ночь слева от сердца.')}]]);await riddle();glowN=3;await wait(400);gateTo=1;holo=0;
+  await say('D','Дверь открывается! В свете кто-то стоял… или показалось?');go('w1e')},
+async w1e(){at0('w1e');parts=0;power=0;holo=0;glowN=0;lit=[0,0,0];show('hall','Зал главного механизма · 5/5');
+  await taps('Вот для чего нужны детали. Вставлю их на места.',[[at(0,-58),'Большое гнездо','Большая шестерня встала.','',function(){parts++}],[at(-34,-84),'Левое гнездо','Щёлкнуло! Ещё одна.','',function(){parts++}],[at(31,-88),'Правое гнездо','И эта на месте.','',function(){parts++}]]);parts=3;
+  await say('D','Механизм собран, но спит. Кристаллы вокруг мигают, как будто подсказывают ритм.');await simon();power=1;holo=1;
+  const a=await ask('N','Даня… ты меня слышишь? Не бойся. Я так долго тебя ждала.',['Кто ты?','Я тебе верю']);pick('w1',a);
+  await say('U',a?'Просто так, сразу? Тогда мы точно справимся. Зови меня U.':'Пока не могу сказать. Зови меня U. Я буду рядом в каждом из миров.');
+  await say('U','Первый энергетический узел снова светится. Дальше старая станция. Я подожду тебя там.');holo=0;S.open=Math.max(S.open,2);go('hub')},
 
-async w2(){S.at='w2';save();power=0;show('station','Последняя станция');
+async w2(){at0('w2');power=0;show('station','Главная платформа · 1/5');
   await say('D','Пустая платформа, поезд без людей. А часы остановились: 14:04.');
-  await say('U','Когда-то отсюда можно было уехать в любой из миров. Поищи, что осталось от тех, кто здесь работал.');
-  await find('Осмотрю платформу.',[{id:'fuse',name:'Предохранитель',at:at(-24,-28)},{id:'ticket',name:'Билет на скамейке',at:at(34,10)},{id:'log',name:'Запись работника',at:at(38,-62)}],{i:1,at:at(-10,-104)});go('w2b')},
-async w2b(){S.at='w2b';save();power=0;show('control','Диспетчерская');
-  await say('D','Пульт управления. Предохранитель подошёл, осталось подать ток.');
-  line('D','Включу такие рубильники, чтобы вместе вышло ровно 14.');options([]);await breakers();
-  await say('S','Питание восстановлено. Для запуска поезда введите дату, которую помнят двое.');
-  line('D','Дата… Часы стоят на 14:04. И ещё был билет.');await code();
-  await say('S','14.04.26. Дата принята. Путь открыт.');
-  const a=await ask('U','Ты вспомнил. Я знала, что вспомнишь.',['Такое не забывают','Откуда ты знаешь про этот день?']);
-  if(!a){S.trust++;await say('U','Вот поэтому я и выбрала тебя. Садись в поезд, следующая остановка без связи.')}else await say('U','Я расскажу, обещаю. В самом конце пути. А сейчас наш поезд.');
+  await say('U','Когда-то отсюда можно было уехать в любой из миров. Поищи, что осталось.');
+  await find('Осмотрю платформу.',[{id:'fuse',name:'Предохранитель',at:at(-24,-28)},{id:'map',name:'Схема станции',at:at(38,-62)}],{i:1,at:at(-10,-108)});go('w2b')},
+async w2b(){at0('w2b');show('train','Старый поезд · 2/5');
+  await say('D','Двери вагона открыты. Внутри горит свет, будто пассажиры только что вышли.');
+  await find('Посмотрю на сиденьях.',[{id:'ticket',name:'Билет на сиденье',at:at(10,-26)},{id:'log',name:'Журнал машиниста',at:at(44,-30)}]);
+  const a=await ask('U','Знаешь, я всегда выбираю место у окна. А ты?',['Уступлю тебе окно','Тоже у окна, поспорим']);pick('w2a',!a);
+  await say('U',a?'Тогда сядем по очереди. Но первая я.':'Вот так просто? Запомню.');go('w2c')},
+async w2c(){at0('w2c');power=0;show('tech','Технический тоннель · 3/5');
+  await say('D','Щиток станции. Предохранитель подошёл, осталось подать ток.');
+  line('D','Включу такие рубильники, чтобы вместе вышло ровно 14.');options([['Подсказка',function(){line('D','Попробую пару: 5 и 9.')}]]);await breakers();
+  await say('U','Свет! Теперь я вижу тебя на камерах. Осторожно, справа ступенька.');go('w2d')},
+async w2d(){at0('w2d');power=1;show('control','Комната диспетчера · 4/5');
+  await say('D','Экраны ожили. На плёнке последнее сообщение диспетчера, но слова перемешались.');
+  line('D','Соберу фразу по порядку.');options([['Подсказка',function(){line('D','Начну так: «Поезд ждёт того…»')}]]);await words();
+  await say('D','«Поезд ждёт того, кто помнит день». Какой день?.. Кажется, это вопрос ко мне.');go('w2e')},
+async w2e(){at0('w2e');power=0;show('main','Центральный зал · 5/5');
+  await say('S','Система управления. Для запуска введите дату, которую помнят двое.');
+  line('D','Часы стоят на 14:04. И ещё был билет.');await code();power=1;
+  await say('S','14.04.26. Дата принята.');
+  await taps('Остался рычаг. Поехали?',[[at(26,-38),'Рычаг','Загудело! Все четыре мира на табло загорелись.','',function(){power=2}]]);
+  const a=await ask('U','Ты вспомнил. Я знала, что вспомнишь.',['Такое не забывают','Почему тебе так важно, что это именно я?']);pick('w2',!a);
+  await say('U',a?'Потому что другого мне не нужно. Остальное расскажу в самом конце пути.':'Вот поэтому я и выбрала тебя. Садись в поезд, следующая остановка без связи.');
   S.open=Math.max(S.open,3);go('hub')},
 
-async w3(){S.at='w3';save();power=0;show('street','Нет сигнала');
+async w3(){at0('w3');power=0;show('street','Центральная улица · 1/5');
   await say('D','Целый город, и ни души. Связи нет. Но вон та вывеска почему-то горит…');
-  await say('U','Даня, скоро стемнеет. Собери всё, что поможет поймать сигнал. И не замёрзни, пожалуйста.');
-  await find('Поищу на улице.',[{id:'battery',name:'Батарейка в машине',at:at(43,8)},{id:'wire',name:'Моток провода',at:at(2,-20)},{id:'plaid',name:'Плед',at:at(-46,-8)},{id:'diary',name:'Дневник',at:at(31,-54)}],{i:2,at:at(2,-86)});
-  const a=await ask('D','Темнеет. Свет горит только в двух местах. Где переждать ночь?',['В ресторане «Хачупури»','В доме Регины']);
+  await say('U','Даня, до ночи надо найти укрытие. Собери всё полезное. И не замёрзни, пожалуйста.');
+  await find('Поищу на улице.',[{id:'battery',name:'Батарейка в машине',at:at(43,8)},{id:'plaid',name:'Плед',at:at(-46,-8)},{id:'water',name:'Бутылка воды',at:at(4,-16)}],{i:2,at:at(2,-86)});
+  const a=await ask('D','Свет горит только в двух местах. Куда зайти погреться?',['В ресторан «Хачупури»','В дом Регины']);
   if(!a){await say('D','Внутри тепло и пахнет сыром. На столике у окна табличка: «Занято для двоих».');await say('U','Хороший выбор. Я бы села напротив.')}
   else{await say('D','Дверь не заперта, в окне горит лампа. Будто нас здесь ждали.');await say('U','В этом доме всегда теплее, чем снаружи. Отдохни немного, котик.')}
   go('w3b')},
-async w3b(){S.at='w3b';save();power=0;show('tower','Башня связи');
-  await say('D','Башня. Батарейка есть, антенна из провода готова. Теперь надо поймать волну.');
+async w3b(){at0('w3b');show('flats','Жилой комплекс · 2/5');
+  await say('D','Многоэтажка. Качели скрипят, в одном окне ещё мигает экран.');
+  await find('Нужны инструменты и детали для передатчика.',[{id:'wire',name:'Моток провода',at:at(-44,-4)},{id:'tool',name:'Отвёртка',at:at(34,12)},{id:'diary',name:'Дневник жильца',at:at(12,-14)}]);
+  await say('U','Так вот почему всё погасло… Люди просто перестали слышать друг друга. Давай мы так не будем?');go('w3c')},
+async w3c(){at0('w3c');show('mall','Торговый центр · 3/5');
+  await say('D','Витрины, эскалатор, тишина. На складе должны были остаться припасы.');
+  line('D','Соберу одинаковые коробки, в них точно что-то есть.');options([]);await pairs();got('supply');
+  await say('D','Спички, чай, фонарик, компас. Теперь ночь не страшна.');
+  const a=await ask('U','Возьми чай на двоих, ладно? Вдруг я зайду.',['Уже взял две кружки','Сначала скажи, кто ты']);pick('w3a',!a);
+  await say('U',a?'Скоро. Честное слово.':'Ты даже не спросил, приду ли я. Спасибо.');go('w3d')},
+async w3d(){at0('w3d');power=0;show('shelter','Подземное убежище · 4/5');
+  await say('D','Убежище. Толстые стены, кровать и печка. Надо развести огонь.');
+  await taps('Сначала бумага, потом дрова, и только потом спички.',[[at(-36,-50),'Бумага с полки','Бумага в печке.',''],[at(51,-8),'Дрова','Дрова сверху.','Сначала бумага, иначе не разгорится.'],[at(27,-17),'Спички','Горит! Стало тепло.','Рано зажигать, ещё не всё в печке.',function(){power=1}]],true);
+  await say('U','Хорошо горит. Хочешь историю? Жила девушка, которая собирала звуки: шаги, смех, гитару за стеной.');
+  await say('U','Она складывала их в одну комнату, чтобы никто там не чувствовал себя одиноко. А потом в комнате завёлся маленький зверёк.');
+  const a=await ask('U','Тебе не скучно меня слушать?',['Рассказывай ещё','Это ведь история про тебя?']);pick('w3b',!a);
+  await say('U',a?'…Может быть. Спи, Даня. Завтра нужен сигнал.':'Остальное покажу сама. А теперь спи, я посторожу.');go('w3e')},
+async w3e(){at0('w3e');power=0;show('tower','Башня связи · 5/5');
+  await say('D','Батарейка, провод и отвёртка пригодились: передатчик собран. Теперь надо поймать волну.');
   line('D','Двигай оба ползунка, пока волны не сольются.');options([['Подсказка',function(){line('U','Частота чуть выше середины, а сила чуть ниже середины.')}]]);await tuner();
   await say('U','…аня! Даня, я тебя слышу! Наконец-то. Знаешь, без связи было страшно. Не за себя.');
-  const a=await ask('U','Можно, я просто побуду на линии, пока ты идёшь?',['Оставайся. С тобой спокойнее','Ты говоришь так, будто мы знакомы']);
-  if(!a){S.trust++;await say('U','Тогда я никуда не денусь.')}else await say('U','А если и правда знакомы?.. Остался последний мир. Там ты всё узнаешь.');
+  const a=await ask('U','Можно, я просто побуду на линии, пока ты идёшь?',['Оставайся. С тобой спокойнее','Ты говоришь так, будто мы знакомы']);pick('w3',!a);
+  await say('U',a?'А если и правда знакомы?.. Остался последний мир. Там ты всё узнаешь.':'Тогда я никуда не денусь.');
   S.open=Math.max(S.open,4);go('hub')},
 
-async w4(){S.at='w4';save();power=0;show('mine','Глубоко под землёй');
+async w4(){at0('w4');power=0;show('mine','Верхний уровень шахты · 1/5');
   await say('D','Шахта. Где-то внизу источник, от которого жили все четыре мира.');
-  await say('U','Здесь всё и сломалось. Дальше я не смогу тебя вести. Но я жду тебя внизу.');
-  await find('Нужно запустить подъёмник.',[{id:'key',name:'Ключ от подъёмника',at:at(38,-56)},{id:'shard',name:'Осколок энергии',at:at(44,-10)}],{i:3,at:at(-22,-50)});go('w4b')},
-async w4b(){S.at='w4b';save();power=0;herX=null;face=0;show('core','Энергетический узел');
-  await say('D','Вот он, источник. Огромное сердце… и оно почти не бьётся.');
-  line('D','Соединю трубы, чтобы энергия снова дошла до него.');options([]);await pipes();
-  await say('D','Бьётся! Но в стене открылась ещё одна дверь. Её нет ни на одной карте. Оттуда слышно музыку…','Войти');S.melody=1;save();go('melody')},
+  await say('U','Здесь всё и сломалось. Чем глубже, тем хуже меня слышно. Но я жду тебя внизу.');
+  await find('Поищу путь вниз.',[{id:'key',name:'Ключ',at:at(38,-56)},{id:'helmet',name:'Каска',at:at(-36,-12)}],{i:3,at:at(-22,-50)});go('w4b')},
+async w4b(){at0('w4b');show('lab','Заброшенная лаборатория · 2/5');
+  await say('D','Ключ подошёл. Приборы до сих пор работают, а в колбах светится энергия.');
+  await find('Посмотрю, что здесь изучали.',[{id:'report',name:'Отчёт',at:at(-36,-80)},{id:'shard',name:'Осколок энергии',at:at(33,14)}]);
+  line('D','Чтобы зарядить осколок, нужно смешать энергию правильно.');options([['Подсказка',function(){line('D','Красный с синим дают фиолетовый, жёлтый с синим зелёный, красный с жёлтым оранжевый.')}]]);await mix();
+  await say('D','Осколок сияет! Этого хватит, чтобы запустить подъёмник.');go('w4c')},
+async w4c(){at0('w4c');liftN=0;show('lifts','Система подъёмников · 3/5');
+  await say('D','Подъёмник едет, но кнопки сломаны: только вниз на 5 и вверх на 3. А мне нужен уровень 14.');
+  line('D','Надо подобрать, сколько раз куда ехать.');options([['Подсказка',function(){line('D','Четыре раза вниз и два раза вверх.')}]]);await lift();
+  await say('U','…Даня?.. Почти… не слышу… Не останавливайся…');go('w4d')},
+async w4d(){at0('w4d');power=0;show('lower','Нижние кристальные тоннели · 4/5');
+  await say('D','Как красиво. Кто-то нацарапал правду на той каске.');
+  line('D','Узлы погасли. Нажимаю на один, меняются и соседние.');options([['Подсказка',function(){line('D','Попробую так: верхний средний, левый средний и правый нижний.')}]]);await nodes();
+  await say('D','Все узлы горят. Энергия пошла к центральному залу!');go('w4e')},
+async w4e(){at0('w4e');power=0;herX=null;face=0;show('core','Центральный энергозал · 5/5');
+  await say('D','Вот он, главный источник. Огромное сердце… и оно почти не бьётся.');
+  line('D','Последняя загадка: соединить трубы, чтобы энергия дошла до него.');options([]);await pipes();
+  await say('D','Бьётся! Но слабо, чего-то не хватает. А в стене открылась дверь, которой нет ни на одной карте. Оттуда слышно музыку…','Войти');S.melody=1;save();go('melody')},
 
 async melody(){const replay=S.end;S.at=replay?'hub':'melody';S.melody=1;save();dance=0;show('room','Потерянная мелодия');
   if(!replay){await say('D','Здесь совсем не страшно. Гирлянда, снег за окном, гитара…');await say('D','Марси?! Марси, это ты!');await say('M','*фыркает, подпрыгивает и носится кругами вокруг Дани*')}
   let pet=0,pend=S.items.indexOf('pendant')>=0;const out=function(){return pend?[[replay?'К карте миров':'Идти к сердцу',function(){go(replay?'hub':'final')},'main']]:[]};
   spot(FERRET,'Погладить Марси',function(){pet++;petT=now;ding(523);line('M',['*тычется носом в ладонь. Он тёплый и очень рад*','*переворачивается на спину и смешно машет лапами*','*утащил твой фонарь на пару шагов и гордо вернул*'][(pet-1)%3]);options(out())},'spot bare');
   spot(at(-36,-24),'Гитара',function(){const c=count();dance=c==4?1:0;melody(c==4?10:3+c);line('D',c==4?'Все четыре ноты на месте. Вот она, потерянная мелодия, целиком! Марси танцует.':'Пальцы сами вспоминают мелодию. Нот найдено: '+c+' из 4, остальные спрятаны в мирах.');options(out())});
-  spot(at(-46,-80),'Старая пластинка',function(){tone(330,.08,1);line('D','На пластинке подпись от руки: «Марси живёт здесь. Тут всегда музыка, тепло и полная миска».');options(out())});
+  spot(at(-46,-80),'Старая пластинка',function(){got('record');tone(330,.08,1);line('D','На пластинке подпись от руки: «Марси живёт здесь. Тут всегда музыка, тепло и полная миска».');options(out())});
   spot(at(39,-42),'Фотография на пианино',function(){got('photo');photo(PHOTO_M,'Даня и Марси');line('D','Фотография! Мы с Марси.');options([['Убрать фото',function(){board(false);line('D','Пусть стоит здесь, на пианино.');options(out())}]])});
   spot(at(0,-58),'Кулон на окне',function(){got('pendant');pend=true;ding(440);line('D','На подоконнике кулон: тёмное сердце на тонкой цепочке. Тот самый символ из пещеры! Кажется, я начинаю понимать, кто ты.');options(out())});
   line('D',replay?'Привет, Марси. Я вернулся.':'Осмотрю всё. И поглажу Марси, конечно.');options(out())},
 
-async final(){const again=S.end;S.at=again?'hub':'final';save();power=1;herX=1;face=0;show('core','Сердце миров');
+async final(){const again=S.end;at0(again?'hub':'final');power=0;const warm=trust()>=4;herX=1;face=0;show('core','Сердце миров');
   await say('U','Ты дошёл. Через пещеры, станцию, город без связи. И даже нашёл Марси.');
-  await say('U',S.trust>=2?'Ты верил мне, даже не зная, кто я. Почти с первого слова.':'Ты сомневался и задавал вопросы. И всё равно каждый раз шёл дальше.');
-  await say('D','У тебя кулон, как на камне в пещере. Это всё время была ты.','Отдать кулон');
+  await say('U',warm?'Ты верил мне, даже не зная, кто я. Почти с первого слова.':'Ты сомневался и задавал вопросы. И всё равно каждый раз шёл дальше.');
+  await say('D','Кулон из той комнаты, символ на камнях, твой голос… Это всё время была ты.');
+  await taps('Сердцу не хватает только кулона. Вложу его сам.',[[at(0,-58),'Вложить кулон в источник','Источник забился в полную силу! Все четыре мира снова связаны.','',function(){power=1}]]);
   await say('U','Миры держались не на механизме. Они держались на том, что двое слышат друг друга.');
   await say('U','Больше не буду прятаться.','Посмотреть на неё');face=1;ding(392);
   options([]);line('Y','Это я, Даня.');await reveal();
   await say('Y','Я кое-что для тебя записала. В видео есть субтитры, так что можно и без звука.','Смотреть видео');
-  await film();$('shot').hidden=true;S.end=1;S.open=4;S.melody=1;S.at='hub';save();
+  await film();$('shot').hidden=true;S.end=1;const fin=warm?'Доверие':'Долгий путь';if(S.fins.indexOf(fin)<0)S.fins.push(fin);S.open=4;S.melody=1;S.at='hub';save();
   const n=Math.round((GIFT_DAY-new Date(new Date().getFullYear(),new Date().getMonth(),new Date().getDate()))/864e5);
   if(n>0)await say('Y','И ещё кое-что. Подарок ждёт тебя через '+n+' '+(n%10==1&&n%100!=11?'день':n%10>1&&n%10<5&&(n%100<10||n%100>20)?'дня':'дней')+'.');else await say('Y','И ещё кое-что. Подарок уже ждёт тебя.');
   await say('S','Четыре мира восстановлены. Один путь пройден. Одна тайна раскрыта.');
+  await say('S','Открыт финал «'+fin+'». Финалов найдено: '+S.fins.length+' из 2. Другие ответы в мирах приведут к другому.');
   line('S','The Lost Worlds. Игра, которую Ульяна придумала для Дани.');options([['Вернуться к Марси',function(){go('melody')}],['Карта миров',function(){go('hub')},'main']])}
 };
 const photo=function(src,alt){const B=board(true),i=el('img');i.src=src;i.alt=alt;i.style.cssText='display:block;max-width:100%;margin:0 auto;max-height:'+Math.max(120,$('stage').clientHeight-60)+'px';B.appendChild(i)};
@@ -483,7 +614,7 @@ const film=function(){return new Promise(function(ok){const C=$('cinema');clear(
   v.onerror=function(){sp.textContent='Видео не загрузилось. Проверь интернет и открой финал ещё раз.';sub.hidden=false};
   const p=v.play();if(p&&p.catch)p.catch(function(){});
   btn.onclick=function(){v.pause();v.removeAttribute('src');v.load();C.hidden=true;clear(C);ok()}})};
-const files=function(){const C=$('files');clear(C);const d=el('div');d.appendChild(el('h2','','Секретные файлы'));d.appendChild(el('p','','Предметов: '+S.items.length+' из '+Object.keys(ITEMS).length+'. Нот мелодии: '+count()+' из 4.'));const L=el('dl');
+const files=function(){const C=$('files');clear(C);const d=el('div');d.appendChild(el('h2','','Секретные файлы'));d.appendChild(el('p','','Предметов: '+S.items.length+' из '+Object.keys(ITEMS).length+'. Нот мелодии: '+count()+' из 4. Финалов: '+S.fins.length+' из 2.'));const L=el('dl');
   Object.keys(ITEMS).forEach(function(k){const h=S.items.indexOf(k)>=0;L.appendChild(el('dt',h?'':'no',h?ITEMS[k][0]:'Не найдено'));if(h)L.appendChild(el('dd','',ITEMS[k][1]))});d.appendChild(L);
   const x=el('button','big','Закрыть');x.type='button';x.onclick=function(){C.hidden=true};d.appendChild(x);C.appendChild(d);C.hidden=false;C.scrollTop=0;x.focus({preventScroll:true})};
 const go=function(id){gen++;clearInterval(typing);typing=null;onTap=null;options([]);STEP[STEP[id]?id:'menu']()};
@@ -495,7 +626,7 @@ window.addEventListener('resize',size);window.addEventListener('orientationchang
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(size);
 document.addEventListener('visibilitychange',function(){if(document.hidden&&ac&&ac.state=='running')ac.suspend()});
 let prev=0;const loop=function(t){requestAnimationFrame(loop);if(t-prev<(still?250:32))return;prev=t;draw(t)};requestAnimationFrame(loop);
-$('game').lw={go:go,seq:function(){return seq},S:function(){return S}};
+$('game').lw={go:go,seq:function(){return seq},sol:function(){return sol},S:function(){return S}};
 }
 </script>
 </body>
