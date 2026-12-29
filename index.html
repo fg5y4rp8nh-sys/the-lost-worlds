@@ -339,7 +339,7 @@ const size=function(){const w=$('stage').clientWidth,h=$('stage').clientHeight;i
   K=Math.max(1,Math.floor(Math.min(h/176,w/124)+.3));if(K*150>h&&K>1)K--;W=Math.ceil(w/K);H=Math.ceil(h/K);cx=W>>1;F=Math.round(H*.76);if(H-F>58)F=H-58;
   if(cv.width!=W||cv.height!=H){cv.width=bg.width=W;cv.height=bg.height=H;cv.style.width=W*K+'px';cv.style.height=H*K+'px';lastBg=''}
   if(scene&&lastBg!=scene.id){lastBg=scene.id;scene.bg()}place();fit();draw(performance.now())};
-const fit=function(){const p=document.querySelector('.pipes');if(p){const s=Math.min($('stage').clientWidth-50,$('stage').clientHeight-($('stage').clientHeight<350&&innerHeight>innerWidth?140:90),300);p.style.width=Math.max(150,s)+'px'}
+const fit=function(){const p=document.querySelector('.pipes');if(p){const s=Math.min($('stage').clientWidth-50,$('stage').clientHeight-($('stage').clientHeight<420&&innerHeight>innerWidth?140:90),300);p.style.width=Math.max(150,s)+'px'}
   const c=$('shot');if(!c.hidden){const s=Math.min($('stage').clientWidth-48,$('stage').clientHeight-40,440);c.style.width=c.style.height=Math.max(100,s)+'px'}};
 
 // ===== ЗВУК (по умолчанию выключен) =====
